@@ -1,0 +1,21 @@
+name: Build rM2 binary
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.92.0
+          targets: armv7-unknown-linux-gnueabihf
+      - run: cargo install cross --git https://github.com/cross-rs/cross
+      - run: cross build --release --target=armv7-unknown-linux-gnueabihf --bin smart_remarkable
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smart_remarkable-rm2
+          path: |
+            target/armv7-unknown-linux-gnueabihf/release/smart_remarkable
+            scripts/restore.sh
