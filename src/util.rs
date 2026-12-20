@@ -415,10 +415,13 @@ pub fn fit_lines_to_rect(lines: &[String], rect: crate::touch::Rect) -> Result<V
         .min(rect.h as f32 / bbox_h)
         .min(MAX_UPSCALE)
         .min(MAX_FONT_PX / base_font as f32);
-    // Left-align under the selection, like normal writing
-    let tx = rect.x as f32 - bbox_x * scale;
+    // Left-align under the selection, like normal writing, but never start
+    // closer than LEFT_SAFE to the left edge: the toolbar lives there and a
+    // pen stroke on it taps a tool.
+    const LEFT_SAFE: f32 = 95.0;
+    let tx = (rect.x as f32).max(LEFT_SAFE) - bbox_x * scale;
     let ty = rect.y as f32 - bbox_y * scale;
-    let tx = tx.clamp(0.0, (CANVAS_W - bbox_w * scale).max(0.0));
+    let tx = tx.clamp(LEFT_SAFE - bbox_x * scale, (CANVAS_W - 10.0 - bbox_w * scale - bbox_x * scale).max(LEFT_SAFE - bbox_x * scale));
     let ty = ty.clamp(0.0, (CANVAS_H - bbox_h * scale).max(0.0));
 
     info!(
