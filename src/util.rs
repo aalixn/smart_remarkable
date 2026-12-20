@@ -409,7 +409,7 @@ pub fn fit_lines_to_rect(lines: &[String], rect: crate::touch::Rect) -> Result<V
     // there's no intrinsic-size normalization to apply here.
     // Cap the size so letters end up about MAX_FONT_PX tall instead of being
     // blown up to fill the whole width under the selection.
-    const MAX_FONT_PX: f32 = 22.0;
+    const MAX_FONT_PX: f32 = 32.0;
     let (base_font, _) = answer_line_layout(lines.len());
     let scale = (rect.w as f32 / bbox_w)
         .min(rect.h as f32 / bbox_h)
