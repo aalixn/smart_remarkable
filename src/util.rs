@@ -271,14 +271,7 @@ pub fn fit_svg_to_rect(svg_data: &str, rect: crate::touch::Rect) -> Result<Strin
     // one-word answer doesn't balloon, anchor at the top of the rect (the
     // rect may extend to the page bottom), and center horizontally.
     const MAX_UPSCALE: f32 = 2.5;
-    // Cap the size so letters end up about MAX_FONT_PX tall instead of being
-    // blown up to fill the whole width under the selection.
-    const MAX_FONT_PX: f32 = 22.0;
-    let (base_font, _) = answer_line_layout(lines.len());
-    let scale = (rect.w as f32 / bbox_w)
-        .min(rect.h as f32 / bbox_h)
-        .min(MAX_UPSCALE)
-        .min(MAX_FONT_PX / base_font as f32);
+    let scale = (rect.w as f32 / bbox_w).min(rect.h as f32 / bbox_h).min(MAX_UPSCALE);
     let tx = rect.x as f32 - bbox_x * scale + (rect.w as f32 - bbox_w * scale) / 2.0;
     let ty = rect.y as f32 - bbox_y * scale;
 
@@ -414,7 +407,14 @@ pub fn fit_lines_to_rect(lines: &[String], rect: crate::touch::Rect) -> Result<V
     // build_svg_from_lines always emits width="768" height="1024" exactly,
     // so (unlike fit_svg_to_rect, which fits arbitrary LLM-authored SVG)
     // there's no intrinsic-size normalization to apply here.
-    let scale = (rect.w as f32 / bbox_w).min(rect.h as f32 / bbox_h).min(MAX_UPSCALE);
+    // Cap the size so letters end up about MAX_FONT_PX tall instead of being
+    // blown up to fill the whole width under the selection.
+    const MAX_FONT_PX: f32 = 22.0;
+    let (base_font, _) = answer_line_layout(lines.len());
+    let scale = (rect.w as f32 / bbox_w)
+        .min(rect.h as f32 / bbox_h)
+        .min(MAX_UPSCALE)
+        .min(MAX_FONT_PX / base_font as f32);
     let tx = rect.x as f32 - bbox_x * scale + (rect.w as f32 - bbox_w * scale) / 2.0;
     let ty = rect.y as f32 - bbox_y * scale;
     let tx = tx.clamp(0.0, (CANVAS_W - bbox_w * scale).max(0.0));
