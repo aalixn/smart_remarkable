@@ -388,6 +388,35 @@ pub fn build_svg_from_lines(lines: &[String]) -> String {
 /// in order. Drawing them one at a time with a pause in between makes the
 /// answer appear progressively, like it's being handwritten, instead of all
 /// at once — and doubles as a "still working" signal while it draws.
+/// Word-wrap answer lines to at most `max_chars` characters. Continuation
+/// lines of a "- " bullet are indented to line up with the bullet text.
+fn wrap_answer_lines(lines: &[String], max_chars: usize) -> Vec<String> {
+    let mut out = Vec::new();
+    for line in lines {
+        let line = line.trim_end();
+        if line.chars().count() <= max_chars {
+            out.push(line.to_string());
+            continue;
+        }
+        let indent = if line.trim_start().starts_with("- ") { "  " } else { "" };
+        let mut cur = String::new();
+        for word in line.split_whitespace() {
+            let extra = if cur.is_empty() { 0 } else { 1 };
+            if !cur.is_empty() && cur.chars().count() + extra + word.chars().count() > max_chars {
+                out.push(std::mem::take(&mut cur));
+                cur.push_str(indent);
+            } else if !cur.is_empty() && cur != indent {
+                cur.push(' ');
+            }
+            cur.push_str(word);
+        }
+        if !cur.trim().is_empty() {
+            out.push(cur);
+        }
+    }
+    out
+}
+
 pub fn fit_lines_to_rect(lines: &[String], rect: crate::touch::Rect) -> Result<Vec<String>> {
     const CANVAS_W: f32 = 768.0;
     const CANVAS_H: f32 = 1024.0;
@@ -396,6 +425,19 @@ pub fn fit_lines_to_rect(lines: &[String], rect: crate::touch::Rect) -> Result<V
     if lines.is_empty() {
         return Ok(vec![]);
     }
+
+    // Wrap the answer ourselves so it uses the width of the page: from where
+    // it starts (never closer than LEFT_SAFE to the toolbar) to the right edge.
+    const LEFT_SAFE: f32 = 95.0;
+    const MAX_FONT_PX: f32 = 32.0;
+    const CHAR_W: f32 = 0.36; // average glyph width as a fraction of font size (with margin)
+    let start_x = (rect.x as f32).max(LEFT_SAFE);
+    let avail_w = (CANVAS_W - 12.0 - start_x).max(200.0);
+    let fit_page = (avail_w / (CHAR_W * MAX_FONT_PX)) as usize;
+    let fit_canvas = ((CANVAS_W - ANSWER_TEXT_X as f32 - 12.0) / (CHAR_W * 40.0)) as usize;
+    let max_chars = fit_page.min(fit_canvas).clamp(20, 70);
+    let wrapped = wrap_answer_lines(lines, max_chars);
+    let lines = &wrapped[..];
 
     let combined = build_svg_from_lines(lines);
     let bitmap = svg_to_bitmap(&combined, CANVAS_W as u32, CANVAS_H as u32)?;
@@ -409,17 +451,15 @@ pub fn fit_lines_to_rect(lines: &[String], rect: crate::touch::Rect) -> Result<V
     // there's no intrinsic-size normalization to apply here.
     // Cap the size so letters end up about MAX_FONT_PX tall instead of being
     // blown up to fill the whole width under the selection.
-    const MAX_FONT_PX: f32 = 32.0;
     let (base_font, _) = answer_line_layout(lines.len());
-    let scale = (rect.w as f32 / bbox_w)
+    let scale = (avail_w / bbox_w)
         .min(rect.h as f32 / bbox_h)
         .min(MAX_UPSCALE)
         .min(MAX_FONT_PX / base_font as f32);
     // Left-align under the selection, like normal writing, but never start
     // closer than LEFT_SAFE to the left edge: the toolbar lives there and a
     // pen stroke on it taps a tool.
-    const LEFT_SAFE: f32 = 95.0;
-    let tx = (rect.x as f32).max(LEFT_SAFE) - bbox_x * scale;
+    let tx = start_x - bbox_x * scale;
     let ty = rect.y as f32 - bbox_y * scale;
     let tx = tx.clamp(LEFT_SAFE - bbox_x * scale, (CANVAS_W - 10.0 - bbox_w * scale - bbox_x * scale).max(LEFT_SAFE - bbox_x * scale));
     let ty = ty.clamp(0.0, (CANVAS_H - bbox_h * scale).max(0.0));
