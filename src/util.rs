@@ -415,7 +415,8 @@ pub fn fit_lines_to_rect(lines: &[String], rect: crate::touch::Rect) -> Result<V
         .min(rect.h as f32 / bbox_h)
         .min(MAX_UPSCALE)
         .min(MAX_FONT_PX / base_font as f32);
-    let tx = rect.x as f32 - bbox_x * scale + (rect.w as f32 - bbox_w * scale) / 2.0;
+    // Left-align under the selection, like normal writing
+    let tx = rect.x as f32 - bbox_x * scale;
     let ty = rect.y as f32 - bbox_y * scale;
     let tx = tx.clamp(0.0, (CANVAS_W - bbox_w * scale).max(0.0));
     let ty = ty.clamp(0.0, (CANVAS_H - bbox_h * scale).max(0.0));
